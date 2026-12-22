@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>打磚塊 Breakout</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud" aria-label="遊戲狀態">
+      <div class="hud-group">
+        <div class="stat">
+          <span class="stat-label">分數</span>
+          <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">最高分</span>
+          <span id="high-score" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">生命</span>
+          <span id="lives" class="stat-value lives" aria-label="剩餘 3 條命">❤️❤️❤️</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <div id="pierce-badge" class="pierce-badge hidden" aria-live="polite">
+          ⚡ 穿透 <span id="pierce-timer">6.0</span>s
+        </div>
+        <button id="pause-btn" class="btn-icon" type="button" aria-label="暫停或繼續">
+          暫停 (P)
+        </button>
+        <button id="mute-btn" class="btn-icon" type="button" aria-label="切換音效">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <section class="stage">
+      <canvas id="game-canvas" width="800" height="560" aria-label="打磚塊遊戲畫面"></canvas>
+
+      <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="overlay-card">
+          <h1 id="overlay-title">打磚塊</h1>
+          <p id="overlay-message"></p>
+          <button id="overlay-btn" class="btn-primary" type="button">繼續</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="legend">
+      <div class="legend-item">操作：滑鼠 / ← → / A D / 手指拖曳</div>
+      <div class="legend-item">空白鍵或點擊：發球　|　P：暫停</div>
+      <div class="legend-item">
+        道具：<span class="pill pill-multi">×3 變 3 顆球</span>
+        <span class="pill pill-pierce">⚡ 穿透磚塊 6s</span>
+      </div>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

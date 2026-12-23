@@ -609,14 +609,33 @@ function initBrowserGame() {
   const pierceTimerEl = document.getElementById('pierce-timer');
   const pauseBtn = document.getElementById('pause-btn');
   const muteBtn = document.getElementById('mute-btn');
+  const leaderboardBtn = document.getElementById('leaderboard-btn');
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayMessage = document.getElementById('overlay-message');
   const overlayBtn = document.getElementById('overlay-btn');
+  const overlayRankBtn = document.getElementById('overlay-rank-btn');
+  const submitScoreForm = document.getElementById('submit-score-form');
+  const playerNameInput = document.getElementById('player-name-input');
+  const submitScoreBtn = document.getElementById('submit-score-btn');
+  const submitStatus = document.getElementById('submit-status');
+  const leaderboardModal = document.getElementById('leaderboard-modal');
+  const leaderboardRefreshBtn = document.getElementById('leaderboard-refresh-btn');
+  const leaderboardCloseBtn = document.getElementById('leaderboard-close-btn');
+  const leaderboardStatus = document.getElementById('leaderboard-status');
+  const leaderboardTable = document.getElementById('leaderboard-table');
+  const leaderboardBody = document.getElementById('leaderboard-body');
 
   const sound = createSoundPlayer();
+  const leaderboard = window.Leaderboard || null;
   let state = createGameState(loadHighScore());
   let savedHighScore = state.highScore;
+  let scoreSubmitted = false;
+  let lastOverlayStatus = '';
+
+  if (leaderboard && playerNameInput) {
+    playerNameInput.value = leaderboard.loadSavedName();
+  }
 
   const input = { left: false, right: false, pointerX: null };
 
@@ -642,6 +661,24 @@ function initBrowserGame() {
     pauseBtn.textContent = state.status === 'paused' ? '繼續 (P)' : '暫停 (P)';
     pauseBtn.disabled = state.status === 'won' || state.status === 'gameover';
 
+    if (state.status !== lastOverlayStatus) {
+      lastOverlayStatus = state.status;
+      const isResult = state.status === 'won' || state.status === 'gameover';
+      if (isResult) {
+        scoreSubmitted = false;
+        submitScoreForm.classList.remove('hidden');
+        overlayRankBtn.classList.remove('hidden');
+        submitScoreBtn.disabled = false;
+        submitScoreBtn.textContent = '送出';
+        playerNameInput.disabled = false;
+        submitStatus.textContent = '';
+        submitStatus.className = 'submit-status';
+      } else {
+        submitScoreForm.classList.add('hidden');
+        overlayRankBtn.classList.add('hidden');
+      }
+    }
+
     if (state.status === 'paused') {
       overlayTitle.textContent = '遊戲暫停';
       overlayMessage.textContent = '按 P 或點擊下方按鈕繼續遊戲。';
@@ -662,8 +699,82 @@ function initBrowserGame() {
     }
   }
 
+  function setSubmitMessage(text, kind = '') {
+    submitStatus.textContent = text;
+    submitStatus.className = kind ? `submit-status is-${kind}` : 'submit-status';
+  }
+
+  async function loadLeaderboard() {
+    if (!leaderboard) {
+      leaderboardTable.classList.add('hidden');
+      leaderboardStatus.textContent = '排行榜模組尚未載入';
+      leaderboardStatus.className = 'leaderboard-status is-error';
+      leaderboardStatus.classList.remove('hidden');
+      return;
+    }
+
+    leaderboardTable.classList.add('hidden');
+    leaderboardStatus.textContent = '正在讀取全服 Top 10...';
+    leaderboardStatus.className = 'leaderboard-status';
+    leaderboardStatus.classList.remove('hidden');
+
+    try {
+      const rows = await leaderboard.fetchTopScores();
+      leaderboardBody.textContent = '';
+
+      if (rows.length === 0) {
+        leaderboardStatus.textContent = '目前還沒有紀錄，快來當第一名！';
+        return;
+      }
+
+      const medals = ['🥇', '🥈', '🥉'];
+      for (const row of rows) {
+        const tr = document.createElement('tr');
+
+        const tdRank = document.createElement('td');
+        tdRank.textContent = medals[row.rank - 1] || String(row.rank);
+
+        const tdName = document.createElement('td');
+        tdName.textContent = row.name;
+
+        const tdScore = document.createElement('td');
+        tdScore.textContent = String(row.score);
+
+        const tdWon = document.createElement('td');
+        tdWon.textContent = row.won ? '過關' : '挑戰';
+        tdWon.className = row.won ? 'tag-win' : 'tag-lose';
+
+        tr.append(tdRank, tdName, tdScore, tdWon);
+        leaderboardBody.appendChild(tr);
+      }
+
+      leaderboardStatus.classList.add('hidden');
+      leaderboardTable.classList.remove('hidden');
+    } catch (err) {
+      leaderboardTable.classList.add('hidden');
+      leaderboardStatus.textContent = `讀取失敗：${err.message || '請檢查網路或 Firebase 規則'}`;
+      leaderboardStatus.className = 'leaderboard-status is-error';
+      leaderboardStatus.classList.remove('hidden');
+    }
+  }
+
+  function openLeaderboard() {
+    if (state.status === 'playing') {
+      togglePause(state);
+      syncHud();
+    }
+    leaderboardModal.classList.remove('hidden');
+    loadLeaderboard();
+  }
+
+  function closeLeaderboard() {
+    leaderboardModal.classList.add('hidden');
+  }
+
   function restartGame() {
     state = createGameState(state.highScore);
+    scoreSubmitted = false;
+    lastOverlayStatus = '';
     syncHud();
   }
 
@@ -673,6 +784,17 @@ function initBrowserGame() {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      return;
+    }
+
+    if (!leaderboardModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') {
+        closeLeaderboard();
+      }
+      return;
+    }
+
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
       input.left = true;
       input.pointerX = null;
@@ -729,6 +851,37 @@ function initBrowserGame() {
       syncHud();
     } else {
       restartGame();
+    }
+  });
+
+  leaderboardBtn.addEventListener('click', openLeaderboard);
+  overlayRankBtn.addEventListener('click', openLeaderboard);
+  leaderboardRefreshBtn.addEventListener('click', loadLeaderboard);
+  leaderboardCloseBtn.addEventListener('click', closeLeaderboard);
+  leaderboardModal.addEventListener('click', (e) => {
+    if (e.target === leaderboardModal) closeLeaderboard();
+  });
+
+  submitScoreForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (scoreSubmitted || !leaderboard) return;
+
+    const name = playerNameInput.value;
+    submitScoreBtn.disabled = true;
+    playerNameInput.disabled = true;
+    submitScoreBtn.textContent = '送出中...';
+    setSubmitMessage('正在上傳分數...');
+
+    try {
+      await leaderboard.submitScore(name, state.score, state.status === 'won');
+      scoreSubmitted = true;
+      submitScoreBtn.textContent = '已送出';
+      setSubmitMessage('已登錄全服排行榜！', 'success');
+    } catch (err) {
+      submitScoreBtn.disabled = false;
+      playerNameInput.disabled = false;
+      submitScoreBtn.textContent = '送出';
+      setSubmitMessage(err.message || '送出失敗，請檢查網路或 Firebase 規則', 'error');
     }
   });
 
